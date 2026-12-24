@@ -1,5 +1,6 @@
 using MapsAndWeatherMVC.MiddleWare;
 using MapsAndWeatherService.Extensions;
+using MapsAndWeatherService.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +16,15 @@ builder.Services.AddApplicationInsightsTelemetry();
 
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    if (!scope.ServiceProvider.GetRequiredService<ILogService>().IsConfigured)
+    {
+        app.Logger.LogWarning("Azure Service Bus is not configured; request logging is disabled");
+    }
+}
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {

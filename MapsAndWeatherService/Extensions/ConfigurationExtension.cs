@@ -5,8 +5,6 @@ using MapsAndWeatherService.Interfaces;
 using MapsAndWeatherService.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 
 namespace MapsAndWeatherService.Extensions
 {
@@ -20,34 +18,40 @@ namespace MapsAndWeatherService.Extensions
         public static IServiceCollection ConfigureMapsAndWeatherServices(this IServiceCollection services, IConfiguration configuration)
         {            
             services.ConfigureMapsAndWeatherRepositories(configuration);
-            services.Configure<ServiceBusOptions>(configuration.GetSection("AzureServiceBus"));
-            services.AddSingleton<ServiceBusClient>((provider) =>             
-            {
-                IHostEnvironment environment = provider.GetRequiredService<IHostEnvironment>();
-                ServiceBusOptions options = provider.GetRequiredService<IOptions<ServiceBusOptions>>().Value;
-                ServiceBusClientOptions clientOptions = new()
-                {
-                    TransportType = ServiceBusTransportType.AmqpWebSockets
-                };
-                if (environment.IsDevelopment())
-                {
-                    string connectionString = configuration.GetConnectionString("AZURE_SERVICE_BUS_CONNECTIONSTRING") ?? string.Empty;
-                    return new ServiceBusClient(connectionString, clientOptions);
-                }
-                else
-                {   
-                    return new ServiceBusClient(options.FullyQualifiedNamespace, new DefaultAzureCredential(), clientOptions);                    
-                }
-            });
-            services.AddSingleton<ServiceBusSender>((provider) => {
-                ServiceBusOptions options = provider.GetRequiredService<IOptions<ServiceBusOptions>>().Value;
-                ServiceBusClient client = provider.GetRequiredService<ServiceBusClient>();
-                return client.CreateSender(options.QueueName);
-            });
+            services.AddServiceBusIfConfigured(configuration);
             services.AddScoped<ISettingService, SettingService>();
-            services.AddScoped<ILogService, LogService>();   
-            
+            services.AddScoped<ILogService, LogService>();
+
             return services;
+        }
+
+        // Service Bus is optional. When it isn't configured no ServiceBusSender is registered,
+        // and LogService reports that logging is disabled.
+        private static void AddServiceBusIfConfigured(this IServiceCollection services, IConfiguration configuration)
+        {
+            ServiceBusOptions options = configuration.GetSection("AzureServiceBus").Get<ServiceBusOptions>() ?? new();
+            string? connectionString = configuration.GetConnectionString("AZURE_SERVICE_BUS_CONNECTIONSTRING");
+            bool hasConnectionString = !string.IsNullOrWhiteSpace(connectionString);
+
+            if (string.IsNullOrWhiteSpace(options.QueueName)
+                || (!hasConnectionString && string.IsNullOrWhiteSpace(options.FullyQualifiedNamespace)))
+            {
+                return;
+            }
+
+            ServiceBusClientOptions clientOptions = new()
+            {
+                TransportType = ServiceBusTransportType.AmqpWebSockets
+            };
+
+            // Created here rather than on first use so a malformed setting fails at startup, not on every request.
+            // This doesn't connect; the connection is opened by the first message sent.
+            ServiceBusClient client = hasConnectionString
+                ? new ServiceBusClient(connectionString, clientOptions)
+                : new ServiceBusClient(options.FullyQualifiedNamespace, new DefaultAzureCredential(), clientOptions);
+
+            services.AddSingleton(client);
+            services.AddSingleton(client.CreateSender(options.QueueName));
         }
     }
 }

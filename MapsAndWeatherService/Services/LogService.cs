@@ -7,12 +7,19 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 namespace MapsAndWeatherService.Services
 {
-    public class LogService(ILogRepository logRepository, ServiceBusSender serviceBusSender) : ILogService
+    public class LogService(ILogRepository logRepository, ServiceBusSender? serviceBusSender = null) : ILogService
     {
         private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
 
+        public bool IsConfigured => serviceBusSender is not null;
+
         public async Task EnqueueLogAsync(LogDTO logDTO, CancellationToken cancellationToken = default)
         {
+            if (serviceBusSender is null)
+            {
+                return;
+            }
+
             string body = JsonSerializer.Serialize(logDTO, _jsonOptions);
             ServiceBusMessage message = new(body) { ContentType = @"application/json" };
             await serviceBusSender.SendMessageAsync(message, cancellationToken);

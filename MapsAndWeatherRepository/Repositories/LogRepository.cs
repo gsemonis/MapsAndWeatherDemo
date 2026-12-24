@@ -19,7 +19,7 @@ namespace MapsAndWeatherRepository.Repositories
 
         public async Task<Log?> GetLogByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
-            return await mapsAndWeatherContext.Logs.FindAsync(id, cancellationToken);
+            return await mapsAndWeatherContext.Logs.FindAsync([id], cancellationToken);
         }
     }
 }
