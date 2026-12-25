@@ -12,7 +12,7 @@ namespace MapsAndWeatherMVC.Controllers.APIControllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<LogDTO>>> Get()
         {
-            if (!logService.IsConfigured)
+            if (!logService.IsConfigured || !logService.CanReadLogs)
             {
                 return LoggingNotConfigured();
             }
@@ -30,7 +30,7 @@ namespace MapsAndWeatherMVC.Controllers.APIControllers
         [HttpGet("{id}")]
         public async Task<ActionResult<LogDTO>> Get(Guid id)
         {
-            if (!logService.IsConfigured)
+            if (!logService.IsConfigured || !logService.CanReadLogs)
             {
                 return LoggingNotConfigured();
             }
@@ -49,6 +49,6 @@ namespace MapsAndWeatherMVC.Controllers.APIControllers
         private ObjectResult LoggingNotConfigured() => Problem(
             statusCode: StatusCodes.Status503ServiceUnavailable,
             title: "Logging is not configured",
-            detail: "Request logging is disabled because Azure Service Bus is not configured.");
+            detail: "Request logs need both Azure Service Bus and a database to be configured.");
     }
 }

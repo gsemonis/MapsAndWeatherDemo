@@ -7,11 +7,13 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 namespace MapsAndWeatherService.Services
 {
-    public class LogService(ILogRepository logRepository, ServiceBusSender? serviceBusSender = null) : ILogService
+    public class LogService(ILogRepository? logRepository = null, ServiceBusSender? serviceBusSender = null) : ILogService
     {
         private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
 
         public bool IsConfigured => serviceBusSender is not null;
+
+        public bool CanReadLogs => logRepository is not null;
 
         public async Task EnqueueLogAsync(LogDTO logDTO, CancellationToken cancellationToken = default)
         {
@@ -27,6 +29,11 @@ namespace MapsAndWeatherService.Services
 
         public async Task<LogDTO?> GetLogAsync(Guid id, CancellationToken cancellationToken = default)
         {
+            if (logRepository is null)
+            {
+                return null;
+            }
+
             Log? source = await logRepository.GetLogByIdAsync(id, cancellationToken);
             if (source is null)
             {
@@ -46,6 +53,11 @@ namespace MapsAndWeatherService.Services
 
         public async IAsyncEnumerable<LogDTO> GetAllLogsAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
+            if (logRepository is null)
+            {
+                yield break;
+            }
+
             await foreach (Log log in logRepository.GetAllLogsAsync(cancellationToken).WithCancellation(cancellationToken))
             {
                 yield return new LogDTO

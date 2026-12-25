@@ -19,7 +19,6 @@ namespace MapsAndWeatherService.Extensions
         {            
             services.ConfigureMapsAndWeatherRepositories(configuration);
             services.AddServiceBusIfConfigured(configuration);
-            services.AddScoped<ISettingService, SettingService>();
             services.AddScoped<ILogService, LogService>();
 
             return services;

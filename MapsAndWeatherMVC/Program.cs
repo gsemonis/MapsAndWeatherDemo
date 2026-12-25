@@ -19,9 +19,14 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    if (!scope.ServiceProvider.GetRequiredService<ILogService>().IsConfigured)
+    ILogService logService = scope.ServiceProvider.GetRequiredService<ILogService>();
+    if (!logService.IsConfigured)
     {
         app.Logger.LogWarning("Azure Service Bus is not configured; request logging is disabled");
+    }
+    if (!logService.CanReadLogs)
+    {
+        app.Logger.LogWarning("No database is configured; stored request logs can't be read");
     }
 }
 
