@@ -9,11 +9,7 @@ namespace MapsAndWeatherMVC.Controllers
         public IActionResult Index()
         {
             string? key = configuration["GoogleAPIKey"];
-            if (string.IsNullOrWhiteSpace(key))
-            {
-                throw new Exception("GoogleAPIKey is not configured");
-            }
-            ViewBag.Key = key;
+            ViewBag.Key = !string.IsNullOrWhiteSpace(key) ? key : throw new Exception("GoogleAPIKey is not configured");
             return View();
         }
 
