@@ -85,8 +85,16 @@ jobs:
         env:
           APP_NAME: ${{ steps.app.outputs.name }}
         run: |
-          az webapp deploy --resource-group rg-mapsandweather --name "$APP_NAME" \
-            --type zip --src-path "$RUNNER_TEMP/app.zip" --output none
+          # Azure may still be restarting the app after Terraform changes it, so try more than once.
+          for attempt in 1 2 3; do
+            if az webapp deploy --resource-group rg-mapsandweather --name "$APP_NAME" \
+                 --type zip --src-path "$RUNNER_TEMP/app.zip" --output none; then
+              exit 0
+            fi
+            echo "Upload attempt $attempt failed."
+            [[ $attempt == 3 ]] || sleep 30
+          done
+          exit 1
 
       - name: Check the site responds
         env:

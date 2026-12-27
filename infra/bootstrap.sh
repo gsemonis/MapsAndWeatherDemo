@@ -45,7 +45,12 @@ for name in mapsandweather langtutor; do
 done
 
 echo "Deployment identity..."
-client_id=$(az ad app list --display-name "$identity" --query '[0].appId' -o tsv)
+# --display-name would also match longer names that start the same way, so filter for the exact name.
+client_id=$(az ad app list --filter "displayName eq '$identity'" --query '[].appId' -o tsv)
+if [[ "$client_id" == *$'\n'* ]]; then
+    echo "More than one Entra app is named $identity. Remove or rename the extras, then run this again."
+    exit 1
+fi
 [[ -n "$client_id" ]] || client_id=$(az ad app create --display-name "$identity" --query appId -o tsv)
 principal_id=$(az ad sp list --filter "appId eq '$client_id'" --query '[0].id' -o tsv)
 [[ -n "$principal_id" ]] || principal_id=$(az ad sp create --id "$client_id" --query id -o tsv)
