@@ -10,10 +10,14 @@ namespace MapsAndWeatherRepository.Extensions
     {
         public static IServiceCollection ConfigureMapsAndWeatherRepositories(this IServiceCollection services, IConfiguration configuration)
         {
-            // Add service configurations here in the future
+            // The database is optional and only stores request logs. When it isn't configured no
+            // ILogRepository is registered, and LogService reports that logs can't be read.
+            if (configuration.GetDatabaseConnectionString() is null)
+            {
+                return services;
+            }
+
             services.AddDataAccess(configuration);
-            services.AddMemoryCache();
-            services.AddScoped<ISettingRepository, SettingRepository>();
             services.AddScoped<ILogRepository, LogRepository>();
             return services;
         }

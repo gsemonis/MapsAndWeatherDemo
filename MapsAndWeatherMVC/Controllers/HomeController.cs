@@ -1,16 +1,15 @@
 using MapsAndWeatherMVC.Models;
-using MapsAndWeatherService.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
 
 namespace MapsAndWeatherMVC.Controllers
 {
-    public class HomeController(ILogger<HomeController> logger, ISettingService settingService) : Controller
+    public class HomeController(ILogger<HomeController> logger, IConfiguration configuration) : Controller
     {
-        public async Task<IActionResult> Index()
+        public IActionResult Index()
         {
-            string? key = await settingService.GetSettingValueAsync("GoogleAPIKey");
-            ViewBag.Key = key ?? throw new Exception("google api key not found");
+            string? key = configuration["GoogleAPIKey"];
+            ViewBag.Key = !string.IsNullOrWhiteSpace(key) ? key : throw new Exception("GoogleAPIKey is not configured");
             return View();
         }
 
