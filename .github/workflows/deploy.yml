@@ -1,0 +1,97 @@
+name: Deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # Signs in to Azure without a stored password.
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Azure only trusts master.
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # Build first, so code that doesn't compile never touches Azure.
+      - name: Build the app
+        run: |
+          dotnet publish MapsAndWeatherMVC/MapsAndWeatherMVC.csproj -c Release -o "$RUNNER_TEMP/app"
+          cd "$RUNNER_TEMP/app" && zip -qr ../app.zip .
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Terraform init
+        working-directory: infra
+        run: terraform init -backend-config="storage_account_name=${{ vars.TF_STATE_STORAGE_ACCOUNT }}"
+
+      - name: Terraform plan
+        id: plan
+        working-directory: infra
+        env:
+          TF_VAR_google_api_key: ${{ secrets.GOOGLE_API_KEY }}
+        run: |
+          # Exit code 0 = nothing to change, 2 = changes to apply, anything else = error.
+          code=0
+          terraform plan -detailed-exitcode -out="$RUNNER_TEMP/tfplan" || code=$?
+          case $code in
+            0) echo "changed=false" >> "$GITHUB_OUTPUT" ;;
+            2) echo "changed=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+
+      - name: Terraform apply
+        if: steps.plan.outputs.changed == 'true'
+        working-directory: infra
+        run: terraform apply "$RUNNER_TEMP/tfplan"
+
+      - name: Read app details
+        id: app
+        working-directory: infra
+        run: |
+          echo "name=$(terraform output -raw app_name)" >> "$GITHUB_OUTPUT"
+          echo "url=$(terraform output -raw app_url)" >> "$GITHUB_OUTPUT"
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Publish the app
+        env:
+          APP_NAME: ${{ steps.app.outputs.name }}
+        run: |
+          az webapp deploy --resource-group rg-mapsandweather --name "$APP_NAME" \
+            --type zip --src-path "$RUNNER_TEMP/app.zip" --output none
+
+      - name: Check the site responds
+        env:
+          APP_URL: ${{ steps.app.outputs.url }}
+        run: |
+          curl --fail --silent --show-error --output /dev/null \
+            --retry 12 --retry-delay 15 --retry-all-errors --max-time 60 "$APP_URL"
+          echo "Live at $APP_URL" | tee -a "$GITHUB_STEP_SUMMARY"

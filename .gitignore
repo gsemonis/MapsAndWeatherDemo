@@ -363,3 +363,9 @@ MigrationBackup/
 FodyWeavers.xsd
 
 MapsAndWeatherMVC/appsettings.Development.json
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
