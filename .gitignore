@@ -369,3 +369,4 @@ MapsAndWeatherMVC/appsettings.Development.json
 *.tfstate.*
 *.tfplan
 *.tfvars
+scratch.txt

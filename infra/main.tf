@@ -37,7 +37,7 @@ locals {
 resource "azurerm_service_plan" "main" {
   name                = "plan-mapsandweather"
   resource_group_name = data.azurerm_resource_group.main.name
-  location            = data.azurerm_resource_group.main.location
+  location            = "westus3" # This subscription has no free-tier quota in the resource group's region, Central US.
   os_type             = "Linux"
   sku_name            = "F1" # Free. Deliberately not a variable.
 }
